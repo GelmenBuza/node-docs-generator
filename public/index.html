@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Экспорт документов</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-primary {
+            background: #1F1F1F;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #333;
+        }
+
+        .btn-secondary {
+            background: #007bff;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #0056b3;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #1F1F1F;
+            color: white;
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: #f9f9f9;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-new {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-paid {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-cancelled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .actions button {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Экспорт документов</h1>
+
+    <div class="controls">
+        <div class="filter-group">
+            <label for="statusFilter">Статус:</label>
+            <select id="statusFilter">
+                <option value="">Все</option>
+                <option value="new">Новые</option>
+                <option value="paid">Оплаченные</option>
+                <option value="cancelled">Отменённые</option>
+            </select>
+        </div>
+
+        <button id="exportExcelBtn" class="btn-primary">
+            Экспорт в Excel (.xlsx)
+        </button>
+
+        <button id="refreshBtn" class="btn-secondary">
+            Обновить
+        </button>
+    </div>
+
+    <div id="errorContainer"></div>
+
+    <div id="ordersContainer">
+        <div class="loading">Загрузка заказов...</div>
+    </div>
+</div>
+
+<script>
+    const statusFilter = document.getElementById('statusFilter');
+    const exportExcelBtn = document.getElementById('exportExcelBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const ordersContainer = document.getElementById('ordersContainer');
+    const errorContainer = document.getElementById('errorContainer');
+
+    async function loadOrders() {
+        ordersContainer.innerHTML = '<div class="loading">Загрузка заказов...</div>';
+        errorContainer.innerHTML = '';
+
+        const status = statusFilter.value;
+        const url = status ? `/api/orders?status=${status}` : '/api/orders';
+
+        try {
+            const response = await fetch(url);
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const orders = await response.json();
+            renderOrders(orders);
+        } catch (error) {
+            errorContainer.innerHTML = `<div class="error">Ошибка загрузки: ${error.message}</div>`;
+            ordersContainer.innerHTML = '';
+        }
+    }
+
+    function renderOrders(orders) {
+        if (orders.length === 0) {
+            ordersContainer.innerHTML = '<div class="loading">Заказы не найдены</div>';
+            return;
+        }
+
+        const statusLabels = {
+            new: 'Новый',
+            paid: 'Оплачен',
+            cancelled: 'Отменён'
+        };
+
+        const html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>№ заказа</th>
+                            <th>Дата</th>
+                            <th>Клиент</th>
+                            <th>Статус</th>
+                            <th>Позиций</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${orders.map(order => `
+                            <tr>
+                                <td>${order.number}</td>
+                                <td>${new Date(order.date).toLocaleDateString('ru-RU')}</td>
+                                <td>${order.customer.name}</td>
+                                <td>
+                                    <span class="status status-${order.status}">
+                                        ${statusLabels[order.status] || order.status}
+                                    </span>
+                                </td>
+                                <td>${order.items.length}</td>
+                                <td class="actions">
+                                    <button class="btn-secondary" onclick="openPdf(${order.id})">
+                                        Открыть PDF
+                                    </button>
+                                    <button class="btn-success" onclick="downloadPdf(${order.id})">
+                                        Скачать PDF
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+
+        ordersContainer.innerHTML = html;
+    }
+
+    function openPdf(orderId) {
+        window.open(`/api/orders/${orderId}/pdf`, '_blank');
+    }
+
+    function downloadPdf(orderId) {
+        window.open(`/api/orders/${orderId}/pdf?download=1`, '_blank');
+    }
+
+    function exportToExcel() {
+        const status = statusFilter.value;
+        const url = status ? `/api/orders/export/xlsx?status=${status}` : '/api/orders/export/xlsx';
+        window.open(url, '_blank');
+    }
+
+    statusFilter.addEventListener('change', loadOrders);
+    refreshBtn.addEventListener('click', loadOrders);
+    exportExcelBtn.addEventListener('click', exportToExcel);
+
+    loadOrders();
+</script>
+</body>
+</html>
